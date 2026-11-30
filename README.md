@@ -345,7 +345,7 @@ classDiagram
         +Healthy Host Count ~lt~1
     }
     class LambdaAlarms {
-        +Errors >=1 per 5min, per function
+        +Errors >=1 per 5min, per function (configurable)
     }
     class SNSTopic {
         +Email Subscription
@@ -367,6 +367,11 @@ generates for custom resources. A Lambda you add later gets an alarm with no
 extra code. These alarms exist even when monitoring is disabled (satisfying
 Vanta's "Serverless function error rate monitored (AWS)" test); they notify the
 SNS topic only when monitoring is enabled.
+
+By default a single error alarms. For a function invoked often (e.g. every 5
+minutes), where only a pattern of failures matters, raise
+`lambda_errors_threshold` and/or `lambda_errors_evaluation_periods` under
+`MONITORING.alarms`. These apply to every function in the app.
 
 ### Enabling Monitoring
 
@@ -405,6 +410,8 @@ MONITORING:
     unhealthy_host_threshold: 1                 # Unhealthy host count to trigger alarm (default: 1)
     healthy_host_min: 1                         # Minimum healthy hosts before alarm (default: 1)
     running_task_min: 1                         # Minimum running tasks before alarm (default: 1)
+    lambda_errors_threshold: 1                  # Lambda errors per 5min to trigger alarm (default: 1)
+    lambda_errors_evaluation_periods: 1         # Consecutive 5min periods over threshold (default: 1)
 ```
 
 You can override individual alarm thresholds without specifying all of them.

@@ -4,8 +4,12 @@ from pathlib import Path
 
 import aws_cdk as cdk
 import pytest
+from aws_cdk import aws_lambda as lambda_
+from aws_cdk.assertions import Template
 
 import src.utils
+
+from src.lambda_error_alarms import LambdaErrorAlarms
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -88,3 +92,22 @@ def test_lambda_errors_alarms_notify_the_alarm_topic_with_monitoring(
     for name, (_, alarms) in _lambda_error_alarms_by_stack(templates).items():
         for alarm in alarms:
             assert alarm["AlarmActions"] and alarm["OKActions"], name
+
+
+def test_alarms_use_configured_thresholds_and_unique_ids():
+    stack = cdk.Stack(cdk.App(), "TestStack")
+    for construct_id in ["Handler-1", "Handler_1"]:
+        lambda_.Function(
+            stack,
+            construct_id,
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            handler="index.handler",
+            code=lambda_.Code.from_inline("def handler(event, context): pass"),
+        )
+    cdk.Aspects.of(stack).add(LambdaErrorAlarms(threshold=3, evaluation_periods=2))
+
+    template = Template.from_stack(stack)
+    template.resource_count_is("AWS::CloudWatch::Alarm", 2)
+    template.all_resources_properties(
+        "AWS::CloudWatch::Alarm", {"Threshold": 3, "EvaluationPeriods": 2}
+    )
